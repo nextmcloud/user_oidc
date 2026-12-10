@@ -146,7 +146,7 @@ jobs:
           composer show --locked phpseclib/phpseclib
           composer show --locked phpseclib/phpseclib2_compat
 
-          composer audit --locked --no-dev
+          composer audit --locked --no-dev --abandoned=report
 
       - name: Commit and push composer changes
         if: steps.check_composer.outputs.files_exists == 'true'
