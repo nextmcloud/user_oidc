@@ -12,6 +12,9 @@
 # JWT dependencies, Mozart configuration and namespace fixes
 # are maintained upstream.
 #
+# The phpseclib compatibility layer is temporarily required because
+# id4me/id4me-rp still depends on phpseclib 2.x.
+#
 
 name: MCLOUD custom user_oidc dependencies
 
@@ -26,6 +29,7 @@ on:
 jobs:
   build-custom:
     runs-on: ubuntu-latest
+
     env:
       BUILD_USER: ${{ github.actor }}
       BUILD_EMAIL: ${{ github.actor }}@users.noreply.github.com
@@ -82,6 +86,32 @@ jobs:
           $json['autoload']['psr-4']['OCA\\UserOIDC\\'] = 'lib/';
           $json['autoload-dev']['psr-4']['OCA\\UserOIDC\\Tests\\'] = 'tests/';
 
+          // NMC compatibility fix:
+          // id4me/id4me-rp still requires phpseclib 2.x.
+          //
+          // Use the official compatibility layer backed by
+          // phpseclib 3.x instead of installing the vulnerable
+          // phpseclib 2.x dependency.
+          //
+          // Remove this workaround once upstream no longer
+          // depends on id4me/id4me-rp or phpseclib 2.x.
+          if (isset($json['require']['id4me/id4me-rp'])) {
+              $json['require']['phpseclib/phpseclib'] = '^3.0.59';
+              $json['require']['phpseclib/phpseclib2_compat'] = '^1.0.12';
+
+              $json['extra']['mozart']['packages'] = array_values(
+                  array_unique(
+                      array_merge(
+                          $json['extra']['mozart']['packages'] ?? [],
+                          [
+                              'phpseclib/phpseclib',
+                              'phpseclib/phpseclib2_compat',
+                          ]
+                      )
+                  )
+              );
+          }
+
           // Keep upstream dependency constraints,
           // Mozart configuration and namespace fixes.
 
@@ -103,6 +133,7 @@ jobs:
           composer --version
 
           composer update \
+            --with-all-dependencies \
             --no-dev \
             --no-interaction \
             --no-scripts
@@ -111,6 +142,10 @@ jobs:
         if: steps.check_composer.outputs.files_exists == 'true'
         run: |
           composer check-platform-reqs --lock --no-dev
+
+          composer show --locked phpseclib/phpseclib
+          composer show --locked phpseclib/phpseclib2_compat
+
           composer audit --locked --no-dev
 
       - name: Commit and push composer changes
@@ -121,8 +156,8 @@ jobs:
           git add composer.json composer.lock
 
           if git diff --cached --quiet; then
-            echo "No composer changes to commit"
-            exit 0
+              echo "No composer changes to commit"
+              exit 0
           fi
 
           git commit -m "Update custom user_oidc composer dependencies"
