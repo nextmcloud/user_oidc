@@ -1,0 +1,164 @@
+###
+# SPDX-License-Identifier: AGPL-3.0
+#
+# Author: Mauro Mura <mauro-efisio.mura@t-systems.com>
+#
+# user_oidc brings its PHP dependencies via composer.json.
+# Composer install also runs Mozart via post-install-cmd.
+#
+# Generate the production composer.lock during assembly to avoid
+# continuous merge conflicts caused by composer.lock changes.
+#
+# JWT dependencies, Mozart configuration and namespace fixes
+# are maintained upstream.
+#
+# The phpseclib compatibility layer is temporarily required because
+# id4me/id4me-rp still depends on phpseclib 2.x.
+#
+
+name: MCLOUD custom user_oidc dependencies
+
+on:
+  workflow_call:
+    inputs:
+      assembly:
+        description: name of the customisation assembly branch
+        required: true
+        type: string
+
+jobs:
+  build-custom:
+    runs-on: ubuntu-latest
+
+    env:
+      BUILD_USER: ${{ github.actor }}
+      BUILD_EMAIL: ${{ github.actor }}@users.noreply.github.com
+      BUILD_TOKEN: ${{ secrets.BUILD_TOKEN || secrets.GITHUB_TOKEN }}
+      PHP_VERSION: ${{ vars.PHP_VERSION || '8.3' }}
+      ASSEMBLY_BRANCH: ${{ inputs.assembly }}
+
+    steps:
+      - name: Fetch custom assembly
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ inputs.assembly }}
+          fetch-depth: 0
+          token: ${{ env.BUILD_TOKEN }}
+
+      - name: Prepare GIT modifications
+        run: |
+          git config user.name "$BUILD_USER"
+          git config user.email "$BUILD_EMAIL"
+
+      - name: Set up PHP ${{ env.PHP_VERSION }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+
+      - name: Check composer.json
+        id: check_composer
+        uses: andstor/file-existence-action@v1
+        with:
+          files: "./composer.json"
+
+      - name: Patch composer.json for custom user_oidc dependencies
+        if: steps.check_composer.outputs.files_exists == 'true'
+        run: |
+          php <<'PHP'
+          <?php
+
+          $file = 'composer.json';
+
+          $json = json_decode(
+              file_get_contents($file),
+              true,
+              512,
+              JSON_THROW_ON_ERROR
+          );
+
+          // Only production dependencies are required
+          // for the release package.
+          unset($json['require-dev']);
+
+          // Preserve NMC autoload configuration.
+          $json['autoload']['psr-4']['OCA\\UserOIDC\\'] = 'lib/';
+          $json['autoload-dev']['psr-4']['OCA\\UserOIDC\\Tests\\'] = 'tests/';
+
+          // NMC compatibility fix:
+          // id4me/id4me-rp still requires phpseclib 2.x.
+          //
+          // Use the official compatibility layer backed by
+          // phpseclib 3.x instead of installing the vulnerable
+          // phpseclib 2.x dependency.
+          //
+          // Remove this workaround once upstream no longer
+          // depends on id4me/id4me-rp or phpseclib 2.x.
+          if (isset($json['require']['id4me/id4me-rp'])) {
+              $json['require']['phpseclib/phpseclib'] = '^3.0.59';
+              $json['require']['phpseclib/phpseclib2_compat'] = '^1.0.12';
+
+              $json['extra']['mozart']['packages'] = array_values(
+                  array_unique(
+                      array_merge(
+                          $json['extra']['mozart']['packages'] ?? [],
+                          [
+                              'phpseclib/phpseclib',
+                              'phpseclib/phpseclib2_compat',
+                          ]
+                      )
+                  )
+              );
+          }
+
+          // Keep upstream dependency constraints,
+          // Mozart configuration and namespace fixes.
+
+          file_put_contents(
+              $file,
+              json_encode(
+                  $json,
+                  JSON_PRETTY_PRINT |
+                  JSON_UNESCAPED_SLASHES |
+                  JSON_THROW_ON_ERROR
+              ) . PHP_EOL
+          );
+          PHP
+
+      - name: Install custom composer dependencies
+        if: steps.check_composer.outputs.files_exists == 'true'
+        run: |
+          php -v
+          composer --version
+
+          composer update \
+            --with-all-dependencies \
+            --no-dev \
+            --no-interaction \
+            --no-scripts
+
+      - name: Verify composer dependencies
+        if: steps.check_composer.outputs.files_exists == 'true'
+        run: |
+          composer check-platform-reqs --lock --no-dev
+
+          composer show --locked phpseclib/phpseclib
+          composer show --locked phpseclib/phpseclib2_compat
+
+          composer audit --locked --no-dev --abandoned=report
+
+      - name: Commit and push composer changes
+        if: steps.check_composer.outputs.files_exists == 'true'
+        run: |
+          git status --short
+
+          git add composer.json composer.lock
+
+          if git diff --cached --quiet; then
+              echo "No composer changes to commit"
+              exit 0
+          fi
+
+          git commit -m "Update custom user_oidc composer dependencies"
+          git push origin "HEAD:${ASSEMBLY_BRANCH}"
