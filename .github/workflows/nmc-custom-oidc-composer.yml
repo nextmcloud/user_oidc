@@ -4,9 +4,14 @@
 # Author: Mauro Mura <mauro-efisio.mura@t-systems.com>
 #
 # user_oidc brings its PHP dependencies via composer.json.
-# composer install also runs Mozart via post-install-cmd.
-# We add these commandline based in build to avoid continuous 
-# merge conflicts due to "composer.lock" merge problems.
+# Composer install also runs Mozart via post-install-cmd.
+#
+# Generate the production composer.lock during assembly to avoid
+# continuous merge conflicts caused by composer.lock changes.
+#
+# JWT dependencies, Mozart configuration and namespace fixes
+# are maintained upstream.
+#
 
 name: MCLOUD custom user_oidc dependencies
 
@@ -25,7 +30,7 @@ jobs:
       BUILD_USER: ${{ github.actor }}
       BUILD_EMAIL: ${{ github.actor }}@users.noreply.github.com
       BUILD_TOKEN: ${{ secrets.BUILD_TOKEN || secrets.GITHUB_TOKEN }}
-      PHP_VERSION: ${{ vars.PHP_VERSION || '8.1' }}
+      PHP_VERSION: ${{ vars.PHP_VERSION || '8.3' }}
       ASSEMBLY_BRANCH: ${{ inputs.assembly }}
 
     steps:
@@ -69,63 +74,44 @@ jobs:
               JSON_THROW_ON_ERROR
           );
 
-          $json['config']['platform']['php'] = '8.1.0';
-
-          // In this workflow we only need production dependencies for the release package.
-          // Keep require-dev out of the lock resolving process because current dev deps may require PHP >= 8.2.
+          // Only production dependencies are required
+          // for the release package.
           unset($json['require-dev']);
 
+          // Preserve NMC autoload configuration.
           $json['autoload']['psr-4']['OCA\\UserOIDC\\'] = 'lib/';
           $json['autoload-dev']['psr-4']['OCA\\UserOIDC\\Tests\\'] = 'tests/';
 
-          $json['require']['web-token/jwt-core'] = '^3.4';
-          $json['require']['web-token/jwt-signature'] = '^3.4';
-          $json['require']['web-token/jwt-encryption'] = '^3.4';
-          $json['require']['spomky-labs/aes-key-wrap'] = '^7.0';
-
-          $json['scripts']['post-install-cmd'] = [
-              '@composer bin all install --ansi',
-              'vendor/bin/mozart compose',
-              '@fix-prefixed-aeskw-imports',
-              'composer dump-autoload',
-          ];
-
-          $json['scripts']['post-update-cmd'] = [
-              '@composer bin all install --ansi',
-              'vendor/bin/mozart compose',
-              '@fix-prefixed-aeskw-imports',
-              'composer dump-autoload',
-          ];
-
-          $json['scripts']['fix-prefixed-aeskw-imports'] = "[ ! -d lib/Vendor/Jose/Component/Encryption/Algorithm/KeyEncryption ] || find lib/Vendor/Jose/Component/Encryption/Algorithm/KeyEncryption -type f -name '*.php' -exec sed -i -e 's/use AESKW\\\\/use OCA\\\\UserOIDC\\\\Vendor\\\\AESKW\\\\/g' {} +; [ ! -d lib/Vendor/AESKW ] || find lib/Vendor/AESKW -type f -name '*.php' -exec sed -i -e 's/use OCA\\\\UserOIDC\\\\Vendor\\\\AESKW;/use AESKW;/g' {} +; [ ! -f lib/Vendor/AESKW/AESKW.php ] || sed -i -e 's/trait OCA\\\\UserOIDC\\\\Vendor\\\\AESKW/trait AESKW/g' lib/Vendor/AESKW/AESKW.php";
-
-          $json['extra']['mozart']['packages'] = [
-              'firebase/php-jwt',
-              'id4me/id4me-rp',
-              'spomky-labs/aes-key-wrap',
-              'web-token/jwt-core',
-              'web-token/jwt-signature',
-              'web-token/jwt-encryption',
-          ];
+          // Keep upstream dependency constraints,
+          // Mozart configuration and namespace fixes.
 
           file_put_contents(
               $file,
-              json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL
+              json_encode(
+                  $json,
+                  JSON_PRETTY_PRINT |
+                  JSON_UNESCAPED_SLASHES |
+                  JSON_THROW_ON_ERROR
+              ) . PHP_EOL
           );
           PHP
 
       - name: Install custom composer dependencies
         if: steps.check_composer.outputs.files_exists == 'true'
         run: |
+          php -v
+          composer --version
+
           composer update \
-            web-token/jwt-core \
-            web-token/jwt-signature \
-            web-token/jwt-encryption \
-            spomky-labs/aes-key-wrap \
-            --with-all-dependencies \
             --no-dev \
             --no-interaction \
             --no-scripts
+
+      - name: Verify composer dependencies
+        if: steps.check_composer.outputs.files_exists == 'true'
+        run: |
+          composer check-platform-reqs --lock --no-dev
+          composer audit --locked --no-dev
 
       - name: Commit and push composer changes
         if: steps.check_composer.outputs.files_exists == 'true'
@@ -139,5 +125,5 @@ jobs:
             exit 0
           fi
 
-          git commit -m "Add custom user_oidc composer dependencies"
+          git commit -m "Update custom user_oidc composer dependencies"
           git push origin "HEAD:${ASSEMBLY_BRANCH}"
