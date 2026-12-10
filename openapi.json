@@ -95,6 +95,7 @@
                     "mappingQuota",
                     "mappingUid",
                     "mappingGroups",
+                    "mappingGroupAdminFor",
                     "mappingLanguage",
                     "mappingLocale",
                     "mappingAddress",
@@ -124,7 +125,9 @@
                     "groupProvisioning",
                     "groupWhitelistRegex",
                     "restrictLoginToGroups",
-                    "nestedAndFallbackClaims"
+                    "forbidLoginWithoutGroup",
+                    "nestedAndFallbackClaims",
+                    "enrichLoginIdTokenWithUserinfo"
                 ],
                 "properties": {
                     "mappingDisplayName": {
@@ -140,6 +143,9 @@
                         "type": "string"
                     },
                     "mappingGroups": {
+                        "type": "string"
+                    },
+                    "mappingGroupAdminFor": {
                         "type": "string"
                     },
                     "mappingLanguage": {
@@ -229,7 +235,13 @@
                     "restrictLoginToGroups": {
                         "type": "boolean"
                     },
+                    "forbidLoginWithoutGroup": {
+                        "type": "boolean"
+                    },
                     "nestedAndFallbackClaims": {
+                        "type": "boolean"
+                    },
+                    "enrichLoginIdTokenWithUserinfo": {
                         "type": "boolean"
                     }
                 }
@@ -1563,7 +1575,8 @@
                                     },
                                     "userId": {
                                         "type": "string",
-                                        "description": "Provider-specific user identifier"
+                                        "description": "Provider-specific user identifier",
+                                        "minLength": 1
                                     },
                                     "displayName": {
                                         "type": "string",

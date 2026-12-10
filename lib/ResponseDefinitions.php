@@ -16,6 +16,7 @@ namespace OCA\UserOIDC;
  *     mappingQuota: string,
  *     mappingUid: string,
  *     mappingGroups: string,
+ *     mappingGroupAdminFor: string,
  *     mappingLanguage: string,
  *     mappingLocale: string,
  *     mappingAddress: string,
@@ -45,7 +46,9 @@ namespace OCA\UserOIDC;
  *     groupProvisioning: bool,
  *     groupWhitelistRegex: string,
  *     restrictLoginToGroups: bool,
+ *     forbidLoginWithoutGroup: bool,
  *     nestedAndFallbackClaims: bool,
+ *     enrichLoginIdTokenWithUserinfo: bool,
  * }
  *
  * @psalm-type UserOIDCProvider = array{
