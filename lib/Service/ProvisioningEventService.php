@@ -17,6 +17,7 @@ use OCA\UserOIDC\Event\UserAccountChangeResult;
 use OCP\Accounts\IAccountManager;
 use OCP\DB\Exception;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Group\ISubAdmin;
 use OCP\Http\Client\IClientService;
 use OCP\IAvatarManager;
 use OCP\IConfig;
@@ -47,6 +48,7 @@ class ProvisioningEventService extends ProvisioningService {
 		private IFactory $l10nFactory,
 		private ProviderMapper $providerMapper,
 		private ICrypto $crypto,
+		ISubAdmin $subAdminManager,
 	) {
 		parent::__construct(
 			$idService,
@@ -64,6 +66,7 @@ class ProvisioningEventService extends ProvisioningService {
 			$l10nFactory,
 			$providerMapper,
 			$crypto,
+			$subAdminManager,
 		);
 	}
 
