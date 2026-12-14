@@ -1,78 +1,85 @@
 {
-  "name": "nextcloud/user_oidc",
-  "description": "OIDC backend for Nextcloud",
-  "license": "AGPL3",
-  "config": {
-    "optimize-autoloader": true,
-    "classmap-authoritative": false,
-    "allow-plugins": {
-      "bamarni/composer-bin-plugin": true
-    }
-  },
-  "scripts": {
-    "cs:fix": "php-cs-fixer fix",
-    "cs:check": "php-cs-fixer fix --dry-run --diff",
-    "lint": "find . -name \\*.php ! -path './vendor/*' ! -path './vendor-bin/*' ! -path './lib/Vendor/*' -exec php -l \"{}\" \\;",
-    "test:unit": "phpunit -c tests/phpunit.xml",
-    "psalm": "psalm --no-cache",
-    "psalm:update-baseline": "psalm --threads=1 --update-baseline",
-    "psalm:update-baseline:force": "psalm --threads=1 --update-baseline --set-baseline=tests/psalm-baseline.xml",
-    "openapi": "generate-spec --verbose",
-    "post-install-cmd": [
-      "@composer bin all install --ansi",
-      "\"vendor/bin/mozart\" compose",
-      "@php scripts/fix-vendor-namespaces.php",
-      "composer dump-autoload"
-    ],
-    "post-update-cmd": [
-      "@composer bin all install --ansi",
-      "\"vendor/bin/mozart\" compose",
-      "@php scripts/fix-vendor-namespaces.php",
-      "composer dump-autoload"
-    ]
-  },
-  "require": {
-    "id4me/id4me-rp": "^1.2",
-    "firebase/php-jwt": "^7",
-    "bamarni/composer-bin-plugin": "^1.4",
-    "web-token/jwt-library": "^4.1",
-    "spomky-labs/aes-key-wrap": "^7.0"
-  },
-  "require-dev": {
-    "nextcloud/coding-standard": "^1.0.0",
-    "symfony/event-dispatcher": "^7",
-    "nextcloud/ocp": "dev-stable29",
-    "phpunit/phpunit": "^11",
-    "nextcloud/openapi-extractor": "^1.8"
-  },
-  "extra": {
-    "mozart": {
-        "dep_namespace": "OCA\\UserOIDC\\Vendor\\",
-        "dep_directory": "/lib/Vendor/",
-        "classmap_directory": "/lib/autoload/",
-        "classmap_prefix": "NEXTCLOUD_USER_OIDC_",
-        "packages": [
-            "firebase/php-jwt",
-            "id4me/id4me-rp",
-            "web-token/jwt-library",
-            "spomky-labs/aes-key-wrap"
-        ],
-        "excluded_packages": [
-            "psr/clock"
-        ],
-        "delete_vendor_directories": true,
-		"override_autoload": {
-			"id4me/id4me-rp": {
-				"psr-4": {
-					"Id4me\\RP\\": "src/"
-				}
-			}
-		}
+    "name": "nextcloud/user_oidc",
+    "description": "OIDC backend for Nextcloud",
+    "license": "AGPL3",
+    "config": {
+        "optimize-autoloader": true,
+        "classmap-authoritative": false,
+        "allow-plugins": {
+            "bamarni/composer-bin-plugin": true
+        }
     },
-	"bamarni-bin": {
-		"bin-links": true,
-		"target-directory": "vendor-bin",
-		"forward-command": true
-	}
-  }
+    "scripts": {
+        "cs:fix": "php-cs-fixer fix",
+        "cs:check": "php-cs-fixer fix --dry-run --diff",
+        "lint": "find . -name \\*.php ! -path './vendor/*' ! -path './vendor-bin/*' ! -path './lib/Vendor/*' -exec php -l \"{}\" \\;",
+        "test:unit": "phpunit -c tests/phpunit.xml",
+        "psalm": "psalm --no-cache",
+        "psalm:update-baseline": "psalm --threads=1 --update-baseline",
+        "psalm:update-baseline:force": "psalm --threads=1 --update-baseline --set-baseline=tests/psalm-baseline.xml",
+        "openapi": "generate-spec --verbose",
+        "post-install-cmd": [
+            "@composer bin all install --ansi",
+            "\"vendor/bin/mozart\" compose",
+            "@php scripts/fix-vendor-namespaces.php",
+            "composer dump-autoload"
+        ],
+        "post-update-cmd": [
+            "@composer bin all install --ansi",
+            "\"vendor/bin/mozart\" compose",
+            "@php scripts/fix-vendor-namespaces.php",
+            "composer dump-autoload"
+        ]
+    },
+    "require": {
+        "id4me/id4me-rp": "^1.2",
+        "firebase/php-jwt": "^7",
+        "bamarni/composer-bin-plugin": "^1.4",
+        "web-token/jwt-library": "^4.1",
+        "spomky-labs/aes-key-wrap": "^7.0",
+        "phpseclib/phpseclib": "^3.0.59",
+        "phpseclib/phpseclib2_compat": "^1.0.12"
+    },
+    "extra": {
+        "mozart": {
+            "dep_namespace": "OCA\\UserOIDC\\Vendor\\",
+            "dep_directory": "/lib/Vendor/",
+            "classmap_directory": "/lib/autoload/",
+            "classmap_prefix": "NEXTCLOUD_USER_OIDC_",
+            "packages": [
+                "firebase/php-jwt",
+                "id4me/id4me-rp",
+                "web-token/jwt-library",
+                "spomky-labs/aes-key-wrap",
+                "phpseclib/phpseclib",
+                "phpseclib/phpseclib2_compat"
+            ],
+            "excluded_packages": [
+                "psr/clock"
+            ],
+            "delete_vendor_directories": true,
+            "override_autoload": {
+                "id4me/id4me-rp": {
+                    "psr-4": {
+                        "Id4me\\RP\\": "src/"
+                    }
+                }
+            }
+        },
+        "bamarni-bin": {
+            "bin-links": true,
+            "target-directory": "vendor-bin",
+            "forward-command": true
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "OCA\\UserOIDC\\": "lib/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "OCA\\UserOIDC\\Tests\\": "tests/"
+        }
+    }
 }
