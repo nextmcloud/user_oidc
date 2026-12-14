@@ -372,6 +372,7 @@ class ProvisioningEventServiceTest extends OpenidTokenTestCase {
 			$this->l10nFactory,
 			$this->providerMapper,
 			$this->crypto,
+			$this->createMock(ISubAdmin::class),
 		);
 
 		$this->registrationContext = $this->app->getContainer()
